@@ -44,7 +44,12 @@ The image reference: repository plus the tag, which defaults to the chart's
 appVersion so one pin says both.
 */}}
 {{- define "substation-mcp.image" -}}
+{{- if .Values.image.reference -}}
+{{- /* A whole reference, digest included: what a deployer that pins by digest passes. */ -}}
+{{- .Values.image.reference -}}
+{{- else -}}
 {{- printf "%s:%s" .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

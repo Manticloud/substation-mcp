@@ -13,6 +13,9 @@
 image:
   repository: ghcr.io/manticloud/substation-mcp
   tag: ""                  # defaults to the chart's appVersion, so one pin says both
+  # A whole reference to use instead of repository:tag, digest included. Set by a
+  # tool that pins an image by digest; empty for the ordinary tag.
+  reference: ""
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
