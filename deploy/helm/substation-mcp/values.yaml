@@ -1,0 +1,146 @@
+# Default values for substation-mcp, the Model Context Protocol server for an
+# OpenStack cloud.
+#
+# The server reads one YAML config file, `config:` below, and one clouds.yaml,
+# `clouds:` below. Precedence inside the binary is CLI > env (OSMCP__, `__`
+# separated) > YAML > defaults, and its keys are snake_case.
+#
+# Everything under `objects:` lets another tool own those two files and hand
+# this chart their names instead. That is how a credential gets to the pod: a
+# values file reaches a pod as a ConfigMap, so a secret must arrive as a Secret
+# this chart only names.
+
+image:
+  repository: ghcr.io/manticloud/substation-mcp
+  tag: ""                  # defaults to the chart's appVersion, so one pin says both
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicas: 1
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: "500m"
+    memory: 512Mi
+
+securityContext:
+  runAsUser: 10001
+  runAsGroup: 10001
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+# /healthz and /readyz are open by design: they are the probe targets.
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 10
+    periodSeconds: 15
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    failureThreshold: 3
+
+# The objects the server reads. Set a name to mount one you own; leave it empty
+# and the chart renders its own from `config:` / `clouds:` below.
+objects:
+  configMap: ""            # ConfigMap holding the server's config file
+  configKey: config.yaml
+  configMountPath: /etc/substation-mcp/config.yaml
+  cloudsSecret: ""         # Secret holding clouds.yaml (it may carry a credential)
+  cloudsKey: clouds.yaml
+  cloudsMountPath: /etc/openstack/clouds.yaml
+  casMap: ""               # optional ConfigMap of CA bundles, one key per file
+  casMountPath: /etc/substation-mcp/cas
+
+# The server's config file, rendered only when objects.configMap is empty.
+# config.clouds.file and server.public_url are filled in from `objects:` and
+# `mcp:` when you leave them empty, so the file cannot point at a path the
+# chart didn't mount or name itself by an address it wasn't given.
+config:
+  server:
+    host: 0.0.0.0
+    port: 8080
+    endpoint: /v1
+    public_url: ""         # the address a model connects to; the OAuth issuer derives from it
+    ops_token: ""          # bearer token for /ops/* (metrics); empty turns them off
+  auth:
+    default_domain: Default
+  clouds:
+    default: ""            # which clouds.yaml entry a session gets when it names none
+  log:
+    format: json
+
+# The address a model connects to, and the words the cloud's catalog uses for
+# this endpoint. Used to fill in config.server.public_url and the register Job.
+mcp:
+  url: ""                  # https://host, the address clients reach
+  path: /v1
+
+# clouds.yaml, rendered only when objects.cloudsSecret is empty. Each key is a
+# cloud name; an entry carries what CloudConfig.makeEntry reads: region_name
+# (or region), interface, auth.auth_url (Keystone's base with NO /v3: the
+# client appends the version), cacert, verify, and
+# auth.application_credential_id / auth.application_credential_secret.
+clouds: {}
+
+# A pre-install/pre-upgrade Job that ensures this endpoint is in the cloud's
+# service catalog: one service of `serviceType`, with its public, internal and
+# admin URLs in `region`. Idempotent, so it re-runs on every upgrade and after
+# a region change. It signs in with an administrator credential read from a
+# Secret it only names, mints a token with it, and writes nothing of it down.
+register:
+  enabled: false
+  serviceType: mcp
+  serviceName: substation-mcp
+  region: RegionOne
+  cloud: ""                # the clouds.yaml entry to sign in as
+  publicURL: ""            # defaults to mcp.url
+  internalURL: ""          # the in-cluster address; defaults to publicURL
+  adminURL: ""             # defaults to internalURL
+  authURL: ""              # Keystone's base, no /v3; defaults to the cloud entry's auth_url
+  # The credential the Job signs in with, to mint one short-lived token. Only
+  # the password is secret, so only it comes from a Secret; the rest are named
+  # here, and this is the same identity every chart's service-registration job
+  # uses (the release's Identity admin), so it needs no credential of its own.
+  auth:
+    secretName: ""         # Secret holding the password, e.g. the release's keystone-admin
+    passwordKey: password
+  username: admin
+  userDomainName: Default
+  projectName: admin
+  projectDomainName: Default
+  backoffLimit: 4
+  ttlSecondsAfterFinished: 1800
+  resources: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+nameOverride: ""
+fullnameOverride: ""
+namespaceOverride: ""
+podAnnotations: {}
+podLabels: {}
+extraEnv: []
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []

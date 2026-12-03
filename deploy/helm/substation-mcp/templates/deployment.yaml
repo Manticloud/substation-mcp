@@ -1,0 +1,152 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "substation-mcp.fullname" . }}
+  namespace: {{ include "substation-mcp.namespace" . }}
+  labels:
+    {{- include "substation-mcp.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "substation-mcp.selectorLabels" . | nindent 6 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        {{- include "substation-mcp.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        {{- /* Re-create the pod when a file the server reads at start changes. */}}
+        {{- if not .Values.objects.configMap }}
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        {{- end }}
+        {{- if not .Values.objects.cloudsSecret }}
+        checksum/clouds: {{ include (print $.Template.BasePath "/clouds-secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: server
+          image: {{ include "substation-mcp.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          # The server binds 0.0.0.0 inside the container whatever its config
+          # says: TLS terminates at the proxy in front of it, which must be able
+          # to reach every interface.
+          command: ["/usr/local/bin/substation-mcp"]
+          args:
+            - "serve"
+            - "--host"
+            - "0.0.0.0"
+            - "--port"
+            - {{ .Values.service.targetPort | quote }}
+            {{- if .Values.mcp.url }}
+            - "--public-url"
+            - {{ .Values.mcp.url | quote }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.service.targetPort }}
+              protocol: TCP
+          env:
+            - name: HOME
+              value: /tmp
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.liveness.failureThreshold }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+            failureThreshold: {{ .Values.probes.readiness.failureThreshold }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: {{ .Values.objects.configMountPath }}
+              subPath: {{ .Values.objects.configKey }}
+              readOnly: true
+            - name: clouds
+              mountPath: {{ .Values.objects.cloudsMountPath }}
+              subPath: {{ .Values.objects.cloudsKey }}
+              readOnly: true
+            {{- if .Values.objects.casMap }}
+            - name: cas
+              mountPath: {{ .Values.objects.casMountPath }}
+              readOnly: true
+            {{- end }}
+            # The root filesystem is read-only, so the scratch the binary and
+            # its TLS layer need is a mounted empty directory.
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: config
+          configMap:
+            {{- if .Values.objects.configMap }}
+            name: {{ .Values.objects.configMap }}
+            {{- else }}
+            name: {{ include "substation-mcp.fullname" . }}-config
+            {{- end }}
+            items:
+              - key: {{ .Values.objects.configKey }}
+                path: {{ .Values.objects.configKey }}
+        - name: clouds
+          secret:
+            {{- if .Values.objects.cloudsSecret }}
+            secretName: {{ .Values.objects.cloudsSecret }}
+            {{- else }}
+            secretName: {{ include "substation-mcp.fullname" . }}-clouds
+            {{- end }}
+            items:
+              - key: {{ .Values.objects.cloudsKey }}
+                path: {{ .Values.objects.cloudsKey }}
+        {{- if .Values.objects.casMap }}
+        - name: cas
+          configMap:
+            name: {{ .Values.objects.casMap }}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

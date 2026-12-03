@@ -1,0 +1,15 @@
+apiVersion: v2
+name: substation-mcp
+description: |
+  substation-mcp: a Model Context Protocol server for an OpenStack cloud.
+  This chart is the plain deployment (no Genestack assumptions): it can render
+  its own config and clouds objects, or mount ones another tool owns.
+type: application
+version: 0.3.0-dev.20261203
+appVersion: "0.3.0-dev.20261203"
+keywords:
+  - openstack
+  - mcp
+  - model-context-protocol
+maintainers:
+  - name: substation-mcp contributors

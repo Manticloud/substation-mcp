@@ -1,0 +1,32 @@
+{{- if not .Values.objects.configMap }}
+{{- /*
+The server's config file. Its own path and its own public address are filled in
+from `objects:` and `mcp:` when left empty, so the file the pod reads can never
+point at a path the chart did not mount, or name itself by an address it was
+never given. No secret belongs here: this object reaches the pod as a ConfigMap.
+*/ -}}
+{{- $cfg := deepCopy .Values.config | default dict }}
+{{- $server := dig "server" dict $cfg }}
+{{- if not (dig "public_url" "" $server) }}
+{{-   $url := .Values.mcp.url }}
+{{-   if $url }}
+{{-     $_ := set $server "public_url" $url }}
+{{-   end }}
+{{- end }}
+{{- $_ := set $cfg "server" $server }}
+{{- if not .Values.objects.cloudsSecret }}
+{{- $clouds := dig "clouds" dict $cfg }}
+{{- $_ := set $clouds "file" .Values.objects.cloudsMountPath }}
+{{- $_ := set $cfg "clouds" $clouds }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "substation-mcp.fullname" . }}-config
+  namespace: {{ include "substation-mcp.namespace" . }}
+  labels:
+    {{- include "substation-mcp.labels" . | nindent 4 }}
+data:
+  {{ .Values.objects.configKey }}: |
+    {{- toYaml $cfg | nindent 4 }}
+{{- end }}
