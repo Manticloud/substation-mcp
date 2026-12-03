@@ -64,6 +64,11 @@ spec:
             - name: http
               containerPort: {{ .Values.service.targetPort }}
               protocol: TCP
+          {{- if .Values.objects.envSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ .Values.objects.envSecret }}
+          {{- end }}
           env:
             - name: HOME
               value: /tmp

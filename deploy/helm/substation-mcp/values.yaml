@@ -72,6 +72,10 @@ objects:
   cloudsMountPath: /etc/openstack/clouds.yaml
   casMap: ""               # optional ConfigMap of CA bundles, one key per file
   casMountPath: /etc/substation-mcp/cas
+  # A Secret whose keys become environment variables, which is how a config value that is a
+  # secret reaches the process: the server reads OSMCP_* from the environment above its config
+  # file, and a values file reaches the pod as a ConfigMap, so a secret cannot be one.
+  envSecret: ""
 
 # The server's config file, rendered only when objects.configMap is empty.
 # config.clouds.file and server.public_url are filled in from `objects:` and
