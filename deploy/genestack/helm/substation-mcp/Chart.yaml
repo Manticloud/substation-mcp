@@ -6,8 +6,8 @@ description: |
   into the `openstack` namespace. Mirrors the Genestack add-on pattern
   (barbican-exporter reference).
 type: application
-version: 0.3.0-dev.20261203
-appVersion: "0.3.0-dev.20261203"
+version: 0.2.7
+appVersion: "0.2.7"
 keywords:
   - openstack
   - mcp
