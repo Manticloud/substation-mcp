@@ -5,7 +5,7 @@ description: |
   This chart is the plain deployment (no Genestack assumptions): it can render
   its own config and clouds objects, or mount ones another tool owns.
 type: application
-version: 0.3.0-dev.20261203.3
+version: 0.3.0-dev.20261203.4
 appVersion: "0.2.7"
 keywords:
   - openstack

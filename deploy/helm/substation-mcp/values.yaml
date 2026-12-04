@@ -123,6 +123,10 @@ register:
   internalURL: ""          # the in-cluster address; defaults to publicURL
   adminURL: ""             # defaults to internalURL
   authURL: ""              # Keystone's base, no /v3; defaults to the cloud entry's auth_url
+  # Where that short-lived token is minted, when it is not `authURL`. A scoped
+  # password mint can be refused on an in-cluster Identity service and accepted
+  # on its public address; this is that address (the register Job's --mint-url).
+  mintURL: ""              # defaults to authURL, which defaults to the cloud entry's auth_url
   # The credential the Job signs in with, to mint one short-lived token. Only
   # the password is secret, so only it comes from a Secret; the rest are named
   # here, and this is the same identity every chart's service-registration job

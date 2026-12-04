@@ -57,7 +57,7 @@ spec:
             {{- toYaml .Values.securityContext | nindent 12 }}
           command: ["/bin/sh", "-c"]
           args:
-            - exec /usr/local/bin/substation-mcp register-catalog{{ if .Values.register.cloud }} --cloud {{ .Values.register.cloud | quote }}{{ end }} --region {{ .Values.register.region | quote }} --public-url {{ $public | quote }} --internal-url {{ $internal | quote }} --admin-url {{ .Values.register.adminURL | default $internal | quote }}{{ if .Values.register.authURL }} --auth-url {{ .Values.register.authURL | quote }}{{ end }}
+            - exec /usr/local/bin/substation-mcp register-catalog{{ if .Values.register.cloud }} --cloud {{ .Values.register.cloud | quote }}{{ end }} --region {{ .Values.register.region | quote }} --public-url {{ $public | quote }} --internal-url {{ $internal | quote }} --admin-url {{ .Values.register.adminURL | default $internal | quote }}{{ if .Values.register.authURL }} --auth-url {{ .Values.register.authURL | quote }}{{ end }}{{ if .Values.register.mintURL }} --mint-url {{ .Values.register.mintURL | quote }}{{ end }}
           env:
             - name: HOME
               value: /tmp
