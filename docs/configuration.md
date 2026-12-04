@@ -36,7 +36,7 @@ separator. Example: `OSMCP_SERVER__PORT=9090` sets `server.port`.
 | `federation.protocol` | *(empty)* | Federation protocol under that IdP: `saml2`, `oidc`, or `kerberos` |
 | `federation.paste_token` | `true` (when section present) | Add a "Federated token" paste field to the forms — for clouds whose federation SP is a portal, not Keystone (e.g. Rackspace Skyline), where the operator pastes an unscoped/scoped token from their portal session |
 | `federation.origin_allowlist` | `[]` | Extra origins (host[:port]) the websso callback accepts beyond the server's own public URL. Never trust foreign origins by default — Keystone relays the unscoped token to `origin` verbatim |
-| `clouds.file` | search order | Path to `clouds.yaml` |
+| `clouds.file` | search order | Path to `clouds.yaml`. An entry's `cacert` is the path of a PEM file; the certificate authorities in it are trusted for that cloud beside the system's. `verify: false` turns certificate verification off for that cloud only. |
 | `session.idle_ttl` | `30m` | Idle session timeout |
 | `session.max_lifetime` | `12h` | Maximum session lifetime |
 | `session.max_sessions` | `500` | Concurrent session cap |

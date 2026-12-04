@@ -2,14 +2,16 @@ import Foundation
 import NIOCore
 import NIOPosix
 import NIOHTTP1
+import NIOSSL
 
-/// Shared NIO-based HTTP test server.
+/// Shared NIO-based HTTP test server. Given a TLS context it serves HTTPS.
 final class TestServer: @unchecked Sendable {
     let group: MultiThreadedEventLoopGroup
     var channel: Channel?
     var port: Int = 0
     var handlers: [String: @Sendable (TestServerRequest) async throws -> (Int, String, [(String, String)])] = [:]
     private let lock = NSLock()
+    private let tls: NIOSSLContext?
 
     struct TestServerRequest: Sendable {
         let method: String
@@ -22,8 +24,9 @@ final class TestServer: @unchecked Sendable {
         let body: Data
     }
 
-    init(numThreads: Int = 1) {
+    init(numThreads: Int = 1, tls: NIOSSLContext? = nil) {
         self.group = MultiThreadedEventLoopGroup(numberOfThreads: numThreads)
+        self.tls = tls
     }
 
     func addHandler(_ path: String, handler: @escaping @Sendable (TestServerRequest) async throws -> (Int, String, [(String, String)])) {
@@ -36,8 +39,12 @@ final class TestServer: @unchecked Sendable {
         let bootstrap = ServerBootstrap(group: group)
             .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
             .childChannelInitializer { channel in
-                let handler = TestHandler(server: self)
-                return channel.pipeline.addHandler(handler)
+                channel.eventLoop.makeCompletedFuture {
+                    if let tls = self.tls {
+                        try channel.pipeline.syncOperations.addHandler(NIOSSLServerHandler(context: tls))
+                    }
+                    try channel.pipeline.syncOperations.addHandler(TestHandler(server: self))
+                }
             }
         let ch = try bootstrap.bind(host: "127.0.0.1", port: 0).wait()
         self.channel = ch
@@ -50,7 +57,7 @@ final class TestServer: @unchecked Sendable {
     }
 
     var baseURL: URL {
-        URL(string: "http://127.0.0.1:\(port)")!
+        URL(string: "\(tls == nil ? "http" : "https")://127.0.0.1:\(port)")!
     }
 
     final class TestHandler: ChannelInboundHandler, @unchecked Sendable {

@@ -44,16 +44,7 @@ public actor Transport {
 
         self.baseURL = baseURL
 
-        var tlsConfig = TLSConfiguration.makeClientConfiguration()
-        if cloud.verify == false {
-            tlsConfig.certificateVerification = .none
-        }
-        if let cacert = cloud.cacert,
-           let pemData = cacert.data(using: .utf8),
-           !pemData.isEmpty {
-            // TODO: load PEM certs via NIOSSL once API confirmed
-            logger.info("Transport: cacert configured for cloud '\(cloud.name)' (PEM loading TBD)")
-        }
+        let tlsConfig = Self.tlsConfiguration(for: cloud, logger: logger)
 
         let timeoutSeconds = Int64(Double(requestTimeout.components.seconds)
             + Double(requestTimeout.components.attoseconds) / 1e18)
@@ -93,6 +84,41 @@ public actor Transport {
             )
         )
         self.client = httpClient
+    }
+
+    /// The TLS settings for one cloud's client. `verify: false` turns
+    /// verification off for that cloud only. `cacert` is a path to a PEM file,
+    /// as every clouds.yaml gives it, and the authorities in it are trusted
+    /// beside the system's: a cloud whose Identity is signed by a private
+    /// authority may publish services signed by a public one.
+    ///
+    /// A `cacert` that can't be read is logged and skipped rather than fatal.
+    /// The cloud then fails its handshake against the system's authorities
+    /// alone, and the log names the file that was meant to prevent it.
+    static func tlsConfiguration(for cloud: CloudEntry, logger: Logger) -> TLSConfiguration {
+        var tlsConfig = TLSConfiguration.makeClientConfiguration()
+        if cloud.verify == false {
+            tlsConfig.certificateVerification = .none
+        }
+        guard let path = cloud.cacert, !path.isEmpty else { return tlsConfig }
+        do {
+            let authorities = try NIOSSLCertificate.fromPEMFile(path)
+            guard !authorities.isEmpty else {
+                logger.error("Transport: cacert holds no certificate; trusting the system's authorities only", metadata: [
+                    "cloud": .string(cloud.name), "cacert": .string(path),
+                ])
+                return tlsConfig
+            }
+            tlsConfig.additionalTrustRoots = [.certificates(authorities)]
+            logger.info("Transport: cacert loaded", metadata: [
+                "cloud": .string(cloud.name), "cacert": .string(path), "certificates": .stringConvertible(authorities.count),
+            ])
+        } catch {
+            logger.error("Transport: cacert could not be read; trusting the system's authorities only", metadata: [
+                "cloud": .string(cloud.name), "cacert": .string(path), "error": .string("\(error)"),
+            ])
+        }
+        return tlsConfig
     }
 
     public func shutdown() {
