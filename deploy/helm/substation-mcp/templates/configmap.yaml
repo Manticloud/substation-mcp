@@ -7,6 +7,12 @@ never given. No secret belongs here: this object reaches the pod as a ConfigMap.
 */ -}}
 {{- $cfg := deepCopy .Values.config | default dict }}
 {{- $server := dig "server" dict $cfg }}
+{{- $secretKeys := list }}
+{{- if dig "server" "ops_token" "" $cfg }}{{ $secretKeys = append $secretKeys "config.server.ops_token" }}{{- end }}
+{{- if dig "oauth" "server_secret" "" $cfg }}{{ $secretKeys = append $secretKeys "config.oauth.server_secret" }}{{- end }}
+{{- if $secretKeys }}
+{{- fail (printf "%s would reach the pod inside a ConfigMap, which is not a secret. Make it a key of a Secret, name that Secret in objects.envSecret, and the server takes it from the environment above this file: OSMCP_SERVER__OPS_TOKEN, OSMCP_OAUTH__SERVER_SECRET." (join ", " $secretKeys)) }}
+{{- end }}
 {{- if not (dig "public_url" "" $server) }}
 {{-   $url := .Values.mcp.url }}
 {{-   if $url }}
