@@ -1,0 +1,11 @@
+substation-mcp {{ .Chart.AppVersion }}
+
+{{- if .Values.mcp.url }}
+
+Point a model at {{ .Values.mcp.url }}{{ .Values.mcp.path }} and sign in with the
+cloud's Identity.
+{{- end }}
+{{- if .Values.register.enabled }}
+
+Catalog entry: service type {{ .Values.register.serviceType }} in region {{ .Values.register.region }}.
+{{- end }}
