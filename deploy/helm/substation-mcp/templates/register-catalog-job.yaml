@@ -23,6 +23,9 @@ Keystone's base with no /v3 on it.
 {{- if not .Values.register.auth.secretName }}
 {{- fail "register.auth.secretName is required when register.enabled is on: name the Secret holding the password the registration signs in with." }}
 {{- end }}
+{{- if or (not .Values.objects.configMap) (not .Values.objects.cloudsSecret) }}
+{{- fail "register.enabled needs objects.configMap and objects.cloudsSecret: this Job is a pre-install hook, so the chart's own ConfigMap and Secret do not exist yet and it can only mount objects another tool already made." }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
